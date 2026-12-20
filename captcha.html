@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src https://challenges.cloudflare.com; style-src 'unsafe-inline'">
+<title>Ohara · Vérification</title>
+<style>body{margin:0;background:#06040F}</style>
+<script>
+(function () {
+  var SITE_KEY = "0x4AAAAAAG4QcoqUAbARDFq6";
+  var widget = null;
+  var current = 0;
+  function send(message) {
+    if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(message));
+  }
+  function fail(code) {
+    var id = current;
+    current = 0;
+    if (widget !== null) turnstile.reset(widget);
+    if (id) send({ type: 'error', id: id, code: String(code || 'inconnu').slice(0, 64) });
+  }
+  window.oharaLoaded = function () {
+    widget = turnstile.render('#w', {
+      sitekey: SITE_KEY,
+      execution: 'execute',
+      retry: 'never',
+      'refresh-expired': 'manual',
+      callback: function (token) {
+        var id = current;
+        current = 0;
+        turnstile.reset(widget);
+        if (id) send({ type: 'token', id: id, token: token });
+      },
+      'error-callback': function (code) {
+        fail(code);
+        return true;
+      },
+      'timeout-callback': function () {
+        fail('timeout');
+      }
+    });
+    send({ type: 'ready' });
+  };
+  window.oharaToken = function (id) {
+    if (widget === null) {
+      send({ type: 'error', id: id, code: 'not_ready' });
+      return;
+    }
+    current = id;
+    try {
+      turnstile.execute(widget);
+    } catch (e) {
+      fail('execute');
+    }
+  };
+})();
+</script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=oharaLoaded" async defer></script>
+</head>
+<body>
+<div id="w"></div>
+</body>
+</html>
